@@ -1,0 +1,32 @@
+// Parametric, Z-up stadium chair model authored for Sculta.
+// Export the named assembly with: npx -y sculta-3d eval --strict --scene --out seat.glb seat.sculta
+units("m")
+
+seat_pan = box(0.52, 0.48, 0.075, at=(0, 0.02, 0.52))
+  | bevel(all, w=0.018, segs=2)
+  | mat("stadium_orange", color=(0.94, 0.30, 0.045), roughness=0.42)
+
+seat_lip = box(0.49, 0.055, 0.09, at=(0, 0.245, 0.50))
+  | bevel(all, w=0.014, segs=2)
+  | mat("seat_lip", color=(1.0, 0.39, 0.075), roughness=0.4)
+
+back_shell = box(0.52, 0.075, 0.58, at=(0, -0.205, 0.86), rot=(-8, 0, 0))
+  | bevel(all, w=0.025, segs=2)
+  | mat("stadium_orange", color=(0.94, 0.30, 0.045), roughness=0.42)
+
+back_inset = box(0.43, 0.027, 0.48, at=(0, -0.157, 0.87), rot=(-8, 0, 0))
+  | bevel(all, w=0.025, segs=2)
+  | mat("back_inset", color=(1.0, 0.40, 0.08), roughness=0.4)
+
+frame = box(0.045, 0.045, 0.47, at=[(-0.205, -0.17, 0.245), (0.205, -0.17, 0.245)])
+  | mat("powder_coated_steel", color=(0.16, 0.19, 0.23), metallic=0.72, roughness=0.3)
+
+back_supports = box(0.04, 0.04, 0.76, at=[(-0.205, -0.18, 0.62), (0.205, -0.18, 0.62)])
+  | mat("powder_coated_steel", color=(0.16, 0.19, 0.23), metallic=0.72, roughness=0.3)
+
+armrests = box(0.07, 0.49, 0.065, at=[(-0.3, 0.0, 0.77), (0.3, 0.0, 0.77)])
+  | bevel(all, w=0.018, segs=2)
+  | mat("armrest_polymer", color=(0.20, 0.23, 0.27), roughness=0.5)
+
+seat_crossbar = box(0.38, 0.055, 0.055, at=(0, -0.17, 0.28))
+  | mat("powder_coated_steel", color=(0.16, 0.19, 0.23), metallic=0.72, roughness=0.3)

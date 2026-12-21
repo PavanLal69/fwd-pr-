@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Choose your seat</title>
+<meta name="description" content="Interactive photorealistic 3D stadium seat picker and stadium concourse Food Corner: select any stand, block, exact row & seat, view 360° sightlines, and pre-order food.">
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="assets/s1.jpg" fetchpriority="high">
+<style>
+:root{
+  --or:#ff7a12; --or-soft:rgba(255,122,18,.18); --ink:#121317; --paper:#fbfaf7;
+  --gold:#d8b27a; --ok:#21a35b; --few:#e07a00; --no:#d23b3b;
+  --disp:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+  --body:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:default}
+*{cursor:default!important;box-sizing:border-box}
+button,[role=button],label,summary{cursor:pointer!important}
+input,textarea,select{cursor:text!important}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+[hidden]{display:none!important}
+#app{position:fixed;inset:0;overflow:hidden;background:#05070a}
+#app>.stage{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.stage{position:relative;flex:none;width:max(100vw,177.78vh);aspect-ratio:16/9;container-type:inline-size;overflow:hidden;background:#000;font-family:var(--body);color:var(--ink);user-select:none}
+.cv-bg{position:absolute;inset:-6%;background:#06090c url(assets/s2.jpg) center/cover no-repeat;filter:blur(26px) brightness(.44) saturate(.95);opacity:0;transition:opacity .4s;pointer-events:none}
+.cv-bg.on{opacity:1}
+.stage-cam{position:absolute;inset:0;transform-origin:0 0;transition:transform .85s cubic-bezier(.22,1,.32,1)}
+#cv,#vd{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv{outline:none}
+#vd{opacity:0;pointer-events:none;z-index:3}
+#vd.on{opacity:1}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.44);backdrop-filter:blur(.3cqw);-webkit-backdrop-filter:blur(.3cqw);opacity:0;transition:opacity .55s;pointer-events:none;z-index:4}
+.dim.on{opacity:1}
+.k{font-size:1.05cqw;letter-spacing:.12em;text-transform:uppercase;color:#8a8f99;font-weight:600;display:block}
+
+/* selected seat locator pin (visible above card when zoomed in) */
+.seat-pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%) scale(.9);opacity:0;pointer-events:none;z-index:5;transition:opacity .3s, transform .45s cubic-bezier(.2,1.4,.35,1)}
+.seat-pin.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+.seat-pin-tag{display:inline-flex;align-items:center;gap:6px;background:rgba(12,14,18,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;padding:6px 12px;border-radius:999px;font:700 12px/1.2 var(--body);white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,122,18,.78),0 6px 20px rgba(0,0,0,.45)}
+.seat-pin-tag i{width:8px;height:8px;border-radius:50%;background:var(--or);box-shadow:0 0 8px var(--or)}
+.seat-pin-stem{width:2px;height:11px;background:var(--or);margin:0 auto;border-radius:2px}
+
+/* small hover ticket */
+.tk{position:absolute;left:50%;top:50%;opacity:0;transform:translate(-50%,-100%) translateY(1.2cqw) rotate(-2deg);transition:opacity .22s, transform .5s cubic-bezier(.2,1.4,.35,1);display:flex;filter:drop-shadow(0 1cqw 2cqw rgba(0,0,0,.35));white-space:nowrap;pointer-events:none;z-index:5}
+.tk.on{opacity:1;transform:translate(-50%,-100%) rotate(0)}
+.tk .a,.tk .s{background:var(--paper);padding:1cqw 1.4cqw;display:grid;align-content:center}
+.tk .a{border-radius:1.1cqw 0 0 1.1cqw;grid-auto-flow:column;gap:1.1cqw;align-items:center}
+.tk .s{border-left:.18cqw dashed #c9ccd3;border-radius:0 1.1cqw 1.1cqw 0;justify-items:center;min-width:7.6cqw}
+.tk b{font-family:var(--disp);font-size:2.4cqw;line-height:1.05;letter-spacing:-.01em;display:block}
+.tk .s b{font-size:2.1cqw;color:var(--or)}
+.tk.sold .s b{color:#9aa0aa}
+.tk .av{font-size:1.25cqw;font-weight:700;margin-top:.25cqw;display:flex;align-items:center;gap:.5cqw}
+.tk .av:before{content:"";width:.75cqw;height:.75cqw;border-radius:50%;background:currentColor}
+.av.ok{color:var(--ok)}.av.few{color:var(--few)}.av.no{color:var(--no)}
+.tk .th{width:0;height:5cqw;border-radius:.7cqw;object-fit:cover;transition:width .4s cubic-bezier(.2,1.2,.3,1)}
+.tk.wv .th{width:8.8cqw}
+
+/* large ticket */
+.big{position:absolute;left:50%;top:54%;perspective:140cqw;opacity:0;transform:translate(-50%,-44%) rotate(-3deg) scale(calc(var(--fit,1) * .92));transition:opacity .35s, transform .8s cubic-bezier(.2,1.25,.3,1);z-index:6;pointer-events:none}
+.big.on{opacity:1;transform:translate(-50%,-50%) scale(var(--fit,1));pointer-events:auto}
+.fin{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.55,0,.2,1.12)}
+.big.turn .fin{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:1.8cqw;overflow:hidden;box-shadow:0 2.4cqw 6cqw rgba(0,0,0,.5)}
+.face.f2{transform:rotateY(180deg)}
+.big:not(.turn) .f2,.big.turn .f1{pointer-events:none}
+.btn{border-radius:999px;padding:.8cqw 1.8cqw;font-weight:700;font-size:1.5cqw;background:var(--or);color:#fff;transition:transform .12s, filter .15s;white-space:nowrap;display:inline-block;border:0;font-family:var(--body)}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:scale(.94)}
+.btn.ghost{background:transparent;color:inherit;opacity:.7;padding:.8cqw .8cqw}
+.btns{display:flex;align-items:center;gap:.6cqw}
+.buyrow{display:flex;align-items:center;gap:.9cqw;flex-wrap:wrap}
+.ns{display:grid;gap:.45cqw;justify-items:start}
+.f2 .ns .k{color:var(--gold)}
+.bars{display:flex;gap:.2cqw;height:3cqw;align-items:stretch}
+.bars i{display:block;background:currentColor;width:.2cqw}
+.bars i:nth-child(3n){width:.45cqw}.bars i:nth-child(5n){width:.1cqw}.bars i:nth-child(7n){width:.32cqw}
+.chip{position:absolute;left:1.2cqw;top:1.2cqw;display:flex;align-items:center;gap:.6cqw;background:rgba(10,10,12,.58);backdrop-filter:blur(1cqw);-webkit-backdrop-filter:blur(1cqw);color:#fff;border-radius:999px;padding:.5cqw 1.1cqw;font-size:1.25cqw;font-weight:600;z-index:2}
+.chip i{width:.8cqw;height:.8cqw;border-radius:50%;background:var(--or);box-shadow:0 0 .9cqw var(--or)}
+.view{position:relative;overflow:hidden;background:#090c11}
+.view img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.view360{position:absolute;right:1.1cqw;bottom:1.1cqw;z-index:2;display:inline-flex;align-items:center;gap:.45cqw;border:0;border-radius:999px;padding:.45cqw 1cqw;background:rgba(10,12,16,.72);backdrop-filter:blur(.8cqw);-webkit-backdrop-filter:blur(.8cqw);color:#fff;font:700 1.25cqw var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35);transition:background .15s, transform .12s}
+.view360:hover{background:var(--or)}
+.view360:active{transform:scale(.94)}
+.fld{display:grid;gap:.1cqw}
+.fld b{font-family:var(--disp);font-size:3.2cqw;line-height:1;letter-spacing:-.02em}
+
+/* B1..B3 boarding pass card skins */
+.B1 .big{width:30cqw;height:48cqw}
+.B1 .face{display:grid;grid-template-rows:auto 36% 1fr auto;padding:2cqw;gap:1.2cqw}
+.B1 .f1{background:var(--paper)}.B1 .f2{background:#121318;color:#fff}
+.B1 .hd{display:flex;justify-content:space-between;align-items:baseline}
+.B1 .hd b{font-family:var(--disp);font-size:2.4cqw;letter-spacing:-.02em}
+.B1 .hd span{font-family:var(--disp);font-size:1.8cqw;color:var(--or);font-weight:700}
+.B1 .f2 .hd span{color:var(--gold)}
+.B1 .view{border-radius:1.2cqw}
+.B1 .bd{display:grid;gap:1cqw;align-content:center}
+.B1 .row3{display:flex;justify-content:space-between}
+.B1 .ft{border-top:.15cqw dashed #c8cbd2;padding-top:1.4cqw;display:flex;align-items:center;justify-content:space-between;gap:1.2cqw}
+.B1 .f2 .ft{border-top-color:#343844}
+
+.B2 .big{width:62cqw;height:25cqw}
+.B2 .face{display:grid;grid-template-columns:42% 1fr 12cqw}
+.B2 .f1{background:var(--paper)}.B2 .f2{background:#121318;color:#fff}
+.B2 .mid{padding:1.8cqw 2cqw;display:grid;align-content:space-between;position:relative}
+.B2 .mid .t b{font-family:var(--disp);font-size:2.8cqw;letter-spacing:-.02em;display:block}
+.B2 .row3{display:flex;gap:2.6cqw}
+.B2 .stub{border-left:.2cqw dashed #c8cbd2;display:grid;align-content:space-between;justify-items:center;padding:2cqw 1cqw}
+.B2 .f2 .stub{border-left-color:#343844}
+.B2 .stub b{font-family:var(--disp);font-size:2.5cqw;color:var(--or)}
+.B2 .f2 .stub b{color:var(--gold)}
+.B2 .bars{height:4cqw}
+.stamp{position:absolute;right:1.6cqw;top:1.4cqw;border:.22cqw solid var(--or);color:var(--or);font:800 1.4cqw/1 var(--disp);letter-spacing:.14em;padding:.45cqw .8cqw;border-radius:.5cqw;transform:rotate(12deg) scale(1.6);opacity:0;transition:opacity .25s, transform .4s cubic-bezier(.2,1.5,.4,1);pointer-events:none}
+.stamp.on{opacity:1;transform:rotate(12deg) scale(1)}
+
+.B3 .big{width:60cqw;height:28cqw}
+.B3 .face{display:grid;grid-template-columns:1fr 13cqw;background:var(--paper)}
+.B3 .f2{background:#121318;color:#fff}
+.B3 .view{height:100%}
+.B3 .view .view360{top:1.2cqw;bottom:auto;right:1.2cqw}
+.B3 .view .ov{position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.78));display:flex;align-items:flex-end;justify-content:space-between;padding:2cqw;color:#fff}
+.B3 .ov .k{color:rgba(255,255,255,.72)}
+.B3 .ov .row3{display:flex;gap:2.4cqw}
+.B3 .stub{border-left:.2cqw dashed #c8cbd2;display:grid;align-content:space-between;justify-items:center;padding:2cqw 1cqw}
+.B3 .f2 .stub{border-left-color:#343844}
+.B3 .stub b{font-family:var(--disp);font-size:2.8cqw;color:var(--or)}
+.B3 .f2 .stub b{color:var(--gold)}
+
+/* safe-area-aware stage chrome */
+.hint{position:fixed;left:50%;bottom:20px;transform:translate(-50%,14px);opacity:0;transition:opacity .4s,transform .6s cubic-bezier(.2,1.3,.35,1);z-index:7;pointer-events:none;padding:10px 20px;max-width:calc(100vw - 24px);border-radius:999px;color:#fff;font:600 clamp(13px,1.25cqw,18px)/1.35 var(--body);letter-spacing:-.01em;text-align:center;white-space:normal;background:rgba(14,18,24,.62);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 30px rgba(0,0,0,.28)}
+.hint.on{opacity:1;transform:translate(-50%,0)}
+.wait{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;opacity:0;transition:opacity .3s;z-index:8;pointer-events:none;animation:spin 1s linear infinite}
+.wait.on{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.acts{position:fixed;left:50%;bottom:20px;transform:translate(-50%,16px);opacity:0;transition:opacity .3s, transform .5s cubic-bezier(.2,1.3,.35,1);display:flex;gap:10px;z-index:7;pointer-events:none;max-width:calc(100vw - 24px)}
+.acts.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.acts button{border:0;border-radius:999px;padding:clamp(10px,1vw,12px) clamp(16px,2vw,24px);font:700 clamp(13px,1.4cqw,20px) var(--body);box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .12s, filter .15s;white-space:nowrap}
+.acts .ok{background:var(--or);color:#fff}
+.acts .again{background:var(--paper);color:var(--ink)}
+.acts button:hover{filter:brightness(1.06)}
+.acts button:active{transform:scale(.94)}
+
+/* viewport-fixed top bar pills */
+.top-left-bar{position:fixed;left:16px;top:16px;z-index:10;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 250px)}
+.backbtn{display:none;align-items:center;gap:7px;border:0;border-radius:999px;padding:9px 15px;background:rgba(12,14,18,.68);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:600 13px var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35);transition:background .2s}
+.backbtn.on{display:flex}
+.backbtn svg{width:15px;height:15px}
+.backbtn:hover{background:rgba(12,14,18,.86)}
+.loc-chip{display:none;align-items:center;gap:7px;border-radius:999px;padding:8px 13px;background:rgba(12,14,18,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:rgba(255,255,255,.92);font:600 12px var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(55vw,420px)}
+.loc-chip.on{display:flex}
+.loc-chip i{width:7px;height:7px;border-radius:50%;background:var(--or);flex:none}
+
+.top-right-bar{position:fixed;right:16px;top:16px;z-index:10;display:flex;align-items:center;gap:8px}
+.stage-pill.rows-open{display:flex}
+.seat3d{position:fixed;inset:0;z-index:18;display:grid;grid-template-rows:auto 1fr auto;background:radial-gradient(ellipse at 50% 35%,#27313c 0,#121820 48%,#080b10 100%);color:#f7f4ed;font-family:var(--body);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .32s,visibility 0s linear .32s}
+.seat3d.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .32s,visibility 0s}
+.seat3d-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.11);background:rgba(5,8,12,.35)}
+.seat3d-title{display:grid;gap:4px}.seat3d-title small{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--or);font-weight:800}.seat3d-title strong{font:700 19px var(--disp)}
+.seat3d-actions{display:flex;gap:8px;align-items:center}.seat3d-actions button,.seat3d-foot button{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.08);color:#fff;font:650 12px var(--body)}.seat3d-actions button.on{background:var(--or);border-color:var(--or)}.seat3d-actions .seat3d-close{font-size:18px;padding:5px 12px}
+#seat3dCanvas{width:100%;height:100%;min-height:0;display:block;touch-action:none;outline:none}
+.seat3d-scene{position:relative;min-height:0;overflow:hidden}.seat3d-hint{position:absolute;left:50%;top:14px;translate:-50% 0;padding:8px 12px;border-radius:999px;background:rgba(5,8,12,.45);color:rgba(255,255,255,.7);font-size:11px;pointer-events:none;white-space:nowrap}
+.seat3d-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px max(14px,env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.11);background:rgba(5,8,12,.4)}
+.seat3d-rows,.seat3d-seats{display:flex;flex-wrap:wrap;gap:6px;max-width:min(72vw,900px)}.seat3d-rows button,.seat3d-seats button{min-width:33px;padding:8px 9px!important;font-size:11px!important}.seat3d-rows button.on,.seat3d-seats button.on{background:rgba(255,122,18,.25);border-color:var(--or);color:#fff}.seat3d-seats button:disabled{opacity:.3}
+.seat3d-foot .seat3d-continue{background:var(--or);border-color:var(--or);padding:11px 20px;font-size:13px;white-space:nowrap}.seat3d-foot .seat3d-continue:disabled{opacity:.45}
+@media(max-width:640px){.seat3d-head{padding:13px}.seat3d-title strong{font-size:16px}.seat3d-actions button{padding:8px 10px}.seat3d-foot{align-items:flex-start;flex-direction:column}.seat3d-rows,.seat3d-seats{max-width:100%}.seat3d-foot .seat3d-continue{align-self:stretch}.seat3d-hint{top:auto;bottom:8px}}
+.stage-pill{display:none;align-items:center;gap:7px;border:0;border-radius:999px;padding:9px 15px;background:rgba(12,14,18,.68);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font:700 13px var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.35);white-space:nowrap;transition:background .2s, transform .12s}
+.stage-pill.on{display:flex}
+.stage-pill:hover{background:rgba(12,14,18,.88)}
+.stage-pill:active{transform:scale(.96)}
+.stage-pill i{width:8px;height:8px;border-radius:50%;background:var(--or);box-shadow:0 0 8px var(--or)}
+.stage-pill .badge{background:var(--or);color:#fff;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700}
+.stage-pill small{font-weight:600;opacity:.72;font-size:11px}
+
+/* ---------- booking & food corner sheets ---------- */
+.book,.food{position:fixed;inset:0;z-index:16;display:grid;place-items:center;padding:14px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s, visibility 0s linear .3s;font-family:var(--body);color:var(--ink)}
+.book.on,.food.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s, visibility 0s}
+.book:not(.on) *,.food:not(.on) *,.pano:not(.on) *{pointer-events:none!important}
+.book-scrim,.food-scrim{position:absolute;inset:0;background:rgba(6,8,11,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.book-card,.food-card{position:relative;width:min(92vw,960px);max-height:calc(100vh - 28px);overflow-y:auto;background:var(--paper);border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.55);transform:translateY(14px) scale(.97);transition:transform .4s cubic-bezier(.2,1.2,.3,1)}
+.book.on .book-card,.food.on .food-card{transform:none}
+.book-cols{display:grid;grid-template-columns:1.08fr .92fr}
+.book-sum{padding:24px 26px;border-right:1px solid #e7e3da;display:grid;gap:14px;align-content:start}
+.book-pay{padding:24px 26px;display:grid;gap:12px;align-content:start}
+.book-x{position:sticky;top:12px;float:right;margin:12px 12px 0 0;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:#ece8de;color:var(--ink);font:700 18px/1 var(--body)}
+.book-x:hover{background:#ded9cd}
+.book-sum h2,.book-pay h2{margin:0;font-family:var(--disp);font-size:clamp(20px,2.2vw,26px);letter-spacing:-.02em}
+.book-sub{margin:0;color:#6f747e;font-size:13px}
+.book-art{position:relative;border-radius:14px;overflow:hidden;height:185px;background:#101216}
+.book-art img{width:100%;height:100%;object-fit:cover;display:block}
+.book-tag{position:absolute;left:10px;top:10px;background:rgba(10,12,16,.72);color:#fff;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+.book-food-upsell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:12px;background:#f3efe6;border:1px solid #e3ddd0;font-size:12.5px}
+.book-food-upsell button{border:0;border-radius:999px;padding:6px 12px;background:#fff;color:var(--or);font:700 12px var(--body);box-shadow:0 2px 6px rgba(0,0,0,.07);white-space:nowrap}
+.book-lines{display:grid;gap:8px;padding-top:4px;font-size:14px}
+.book-line{display:flex;justify-content:space-between;color:#4f545e}
+.book-line.total{border-top:1px dashed #d3cec2;padding-top:10px;font-family:var(--disp);font-size:20px;font-weight:700;color:var(--ink)}
+.book-field{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:#4f545e}
+.book-field input{height:40px;border-radius:10px;border:1.5px solid #dcd7cc;background:#fff;padding:0 12px;font:500 14px var(--body);color:var(--ink)}
+.book-field input:focus{outline:none;border-color:var(--or);box-shadow:0 0 0 3px var(--or-soft)}
+.book-check{display:flex;gap:8px;align-items:center;font-size:12.5px;color:#4f545e}
+.book-check input{accent-color:var(--or);width:16px;height:16px}
+.book-paybtn{height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--or);color:#fff;font:700 14.5px var(--body);white-space:nowrap}
+.book-paybtn:hover:not(:disabled){filter:brightness(1.06)}
+.book-paybtn:disabled{opacity:.45;cursor:not-allowed!important}
+#bookForm{display:grid;gap:11px}
+#bookForm .book-paybtn{width:100%}
+.book-done{padding:36px 28px;display:grid;justify-items:center;text-align:center;gap:12px}
+.book-status{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ok)}
+.book-status .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.book-done h2{margin:0;font-family:var(--disp);font-size:clamp(26px,3.2vw,34px)}
+.book-ticket{width:min(100%,440px);background:#fff;border:1px solid #e6e2d8;border-radius:16px;padding:16px 20px;text-align:left;display:grid;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.book-ticket-top{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.1em;color:#8a8f99}
+.book-ticket-top b{color:var(--or);font-family:var(--disp)}
+.book-ticket h3{margin:2px 0 0;font-family:var(--disp);font-size:20px}
+.book-ticket-food{font-size:12.5px;color:#b85505;font-weight:600;padding-top:4px}
+.book-ticket-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #ddd8cc;margin-top:8px;padding-top:10px;font-size:13.5px}
+.book-ticket-foot b{font-family:var(--disp);font-size:17px}
+.book-done-warn{margin:2px 0 0;font-size:12.5px;color:#b85505;font-weight:600}
+.book-donebtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.book-ghost{height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #d5d0c5;background:transparent;color:var(--ink);font:600 13.5px var(--body)}
+.book-ghost:hover{background:#f1ede3}
+
+/* Food Corner dark stadium concourse sheet */
+.food-card{background:#12151c;color:#f6f7fb;border:1px solid rgba(255,255,255,.12);width:min(94vw,1000px)}
+.food-card .book-x{background:rgba(255,255,255,.1);color:#fff}
+.food-card .book-x:hover{background:rgba(255,255,255,.18)}
+.food-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:20px 54px 16px 24px;border-bottom:1px solid rgba(255,255,255,.1)}
+.food-title-wrap .k{font-size:11px;color:var(--or);letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin-bottom:4px}
+.food-title-wrap h2{margin:0;font-family:var(--disp);font-size:clamp(20px,2.1vw,26px);letter-spacing:-.02em}
+.food-seat-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;color:#f4f2ec}
+.food-seat-pill i{width:8px;height:8px;border-radius:50%;background:var(--or);box-shadow:0 0 8px var(--or)}
+.food-cols{display:grid;grid-template-columns:1fr 1.15fr}
+.food-map-pane{padding:20px 22px;border-right:1px solid rgba(255,255,255,.1);display:grid;align-content:start;gap:14px;background:radial-gradient(circle at 50% 35%,rgba(255,122,18,.08),transparent 65%)}
+.food-map-box{position:relative;border-radius:16px;overflow:hidden;background:#0a0d12;border:1px solid rgba(255,255,255,.1);padding:10px}
+.food-map-svg{width:100%;height:auto;display:block}
+.fk-pin{cursor:pointer!important;outline:none}
+.fk-pin .fk-ring{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.35);stroke-width:1.4;transition:fill .2s,stroke .2s}
+.fk-pin.active .fk-ring,.fk-pin:hover .fk-ring{fill:rgba(255,122,18,.28);stroke:var(--or);stroke-width:2.4}
+.fk-pin.vip .fk-ring{stroke:var(--gold)}
+.fk-pin.vip.active .fk-ring,.fk-pin.vip:hover .fk-ring{fill:rgba(216,178,122,.28);stroke:var(--gold)}
+.fk-kiosk-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:13px 15px;display:grid;gap:6px}
+.fk-kiosk-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fk-kiosk-top strong{font-family:var(--disp);font-size:15px}
+.fk-kiosk-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(33,163,91,.18);color:#5be095}
+.fk-kiosk-meta{font-size:12.5px;color:#aeb4be;line-height:1.45}
+.fk-timing{display:grid;gap:6px}
+.fk-timing-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a8f99;font-weight:700}
+.fk-pills{display:flex;flex-wrap:wrap;gap:6px}
+.fk-pill{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#dfe3ea;border-radius:999px;padding:6px 12px;font:600 12px var(--body);transition:background .15s,border-color .15s}
+.fk-pill.on{background:var(--or);border-color:var(--or);color:#fff}
+
+.food-menu-pane{padding:20px 22px;display:grid;grid-template-rows:auto 1fr auto;gap:14px;min-height:0}
+.food-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.food-tab{border:1px solid rgba(255,255,255,.15);background:transparent;color:#c7ccd4;border-radius:999px;padding:6px 12px;font:600 12px var(--body)}
+.food-tab.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.food-list{display:grid;gap:10px;max-height:360px;overflow-y:auto;padding-right:4px}
+.food-item{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+.food-item.in-cart{border-color:rgba(255,122,18,.55);background:rgba(255,122,18,.08)}
+.food-icon{width:52px;height:52px;border-radius:12px;background:#1b2029;display:grid;place-items:center;flex:none}
+.food-icon svg{width:34px;height:34px}
+.food-info{min-width:0}
+.food-info-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.food-info strong{font-size:14px;font-weight:700}
+.food-tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.1);color:#d7dce3}
+.food-tag.vip{background:rgba(216,178,122,.22);color:var(--gold)}
+.food-info p{margin:3px 0 4px;font-size:12px;color:#9aa0aa;line-height:1.35}
+.food-price{font-family:var(--disp);font-size:13.5px;font-weight:700;color:var(--or)}
+.food-qty{display:flex;align-items:center;gap:6px}
+.food-qty button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:700 16px/1 var(--body);display:grid;place-items:center}
+.food-qty button:hover{background:var(--or);border-color:var(--or)}
+.food-qty span{min-width:18px;text-align:center;font:700 14px var(--disp);font-variant-numeric:tabular-nums}
+.food-foot{border-top:1px solid rgba(255,255,255,.12);padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.food-sum-txt{display:grid;gap:2px}
+.food-sum-txt small{font-size:11.5px;color:#9aa0aa}
+.food-sum-txt strong{font-family:var(--disp);font-size:19px}
+.food-foot-btns{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.food-clear{border:1px solid rgba(255,255,255,.18);background:transparent;color:#d0d4dc;border-radius:999px;padding:10px 14px;font:600 13px var(--body)}
+.food-done{padding:30px 24px;display:grid;justify-items:center;text-align:center;gap:12px}
+.food-done > .book-sub{color:#aeb4be}
+.food-done .book-ghost{border-color:rgba(255,255,255,.28);color:#f6f7fb;background:rgba(255,255,255,.06)}
+.food-done .book-ghost:hover{background:rgba(255,255,255,.14)}
+.food-pass{width:min(100%,440px);background:var(--paper);color:var(--ink);border-radius:16px;padding:18px 20px;text-align:left;display:grid;gap:8px}
+.food-pass-top{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.12em;color:#7a7f89}
+.food-pass-top b{color:var(--or);font-family:var(--disp)}
+.food-pass h3{margin:2px 0;font-family:var(--disp);font-size:21px}
+.food-pass-items{display:grid;gap:4px;font-size:13px;border-top:1px dashed #d3cec2;border-bottom:1px dashed #d3cec2;padding:8px 0}
+.food-pass-items div{display:flex;justify-content:space-between}
+
+/* ---------- 360 photorealistic CGI panorama viewer ---------- */
+.pano{position:fixed;inset:0;z-index:18;background:#05070a;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s, visibility 0s linear .35s;overflow:hidden;font-family:var(--body)}
+.pano.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s, visibility 0s}
+.pano-view{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#05070a;cursor:grab!important}
+.pano-view:active{cursor:grabbing!important}
+.pano-bg{position:absolute;inset:-8%;background-size:cover;background-position:center;filter:blur(26px) brightness(.42);pointer-events:none}
+#panoCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pano-top{position:absolute;left:16px;right:16px;top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:2;pointer-events:none}
+.pano-bar{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;background:rgba(10,12,16,.66);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;border-radius:999px;padding:8px 16px;font:600 13px var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);max-width:calc(100vw - 74px);overflow:hidden;white-space:nowrap}
+.pano-bar b{background:var(--or);color:#fff;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700}
+.pano-dir{font:700 12px var(--disp);color:var(--or);margin-left:2px}
+.pano-x{pointer-events:auto;width:36px;height:36px;border-radius:50%;border:0;background:rgba(10,12,16,.68);color:#fff;font:700 18px/1 var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);flex:none}
+.pano-x:hover{background:var(--or)}
+.pano-bottom{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+.pano-hint{color:rgba(255,255,255,.82);font:500 12.5px var(--body)}
+.pano-ctrl{display:flex;gap:6px}
+.pano-ctrl button{border:0;border-radius:999px;min-width:38px;height:38px;padding:0 13px;background:rgba(10,12,16,.68);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:700 15px var(--body);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3)}
+.pano-ctrl button:hover{background:rgba(255,122,18,.88)}
+
+/* loader */
+#load{position:fixed;inset:0;z-index:30;pointer-events:none;background:#05070a;opacity:0;transition:opacity .45s}
+#load:not(.off){opacity:1;pointer-events:auto}
+#loader{position:fixed;left:28px;bottom:24px;z-index:31;color:#fff;font-family:var(--disp);transition:opacity .45s, transform .45s}
+#loader.out{opacity:0;transform:translateY(8px);pointer-events:none}
+#loader small{display:block;font:600 11.5px var(--body);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:4px}
+#loader b{font-size:clamp(42px,6vw,78px);line-height:.95;font-weight:700}
+#loader span{font-size:clamp(18px,2.2vw,28px);color:var(--or);margin-left:2px}
+
+@media (max-width:740px){
+  .book-cols,.food-cols{grid-template-columns:1fr}
+  .book-sum,.food-map-pane{border-right:0;border-bottom:1px solid #e7e3da}
+  .food-map-pane{border-bottom-color:rgba(255,255,255,.1)}
+  .book-sum,.book-pay{padding:20px 18px}
+  .book-art{height:150px}
+  .top-left-bar{left:10px;top:12px;max-width:calc(100vw - 20px)}
+  .top-right-bar{right:10px;top:12px;gap:6px}
+  .backbtn,.stage-pill{padding:7px 11px;font-size:12px;gap:5px}
+  .stage-pill small{display:none}
+  .loc-chip{display:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="stage" id="st">
+  <div class="cv-bg" id="cvBg" aria-hidden="true"></div>
+  <div class="stage-cam" id="stageCam">
+    <canvas id="cv" width="1920" height="1080" tabindex="0" role="application" aria-label="Interactive photorealistic stadium bowl. Use arrow keys to browse available stands, blocks, or seats, and press Enter to select."></canvas>
+  </div>
+  <video id="vd" muted playsinline preload="auto"></video>
+  <div class="dim" id="dim"></div>
+  <div class="seat-pin" id="seatPin" aria-hidden="true">
+    <div class="seat-pin-tag"><i></i><span id="seatPinTxt"></span></div>
+    <div class="seat-pin-stem"></div>
+  </div>
+  <div class="tk" id="tk">
+    <div class="a">
+      <img class="th" id="tkImg" src="assets/v_seat.jpg" alt="">
+      <div><span class="k" id="t1"></span><b id="t2"></b><div class="av" id="t4"></div></div>
+    </div>
+    <div class="s"><span class="k" id="t5">AED</span><b id="t3"></b></div>
+  </div>
+  <div class="big" id="big"><div class="fin" id="fin"></div></div>
+  <div class="acts" id="acts">
+    <button class="ok" data-b="ok">Confirm ticket</button>
+    <button class="again" data-b="again">Choose another seat</button>
+  </div>
+</div></div>
+
+<div class="top-left-bar">
+  <button class="backbtn" id="backBtn" aria-label="Go back">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Back</span>
+  </button>
+  <div class="loc-chip" id="locChip" aria-live="polite"><i></i><span id="locChipTxt"></span></div>
+</div>
+
+<div class="top-right-bar">
+  <button class="stage-pill" id="foodOpen" aria-label="Open stadium food corner"><i></i>Food corner <span class="badge" id="foodBadge" hidden>0</span></button>
+  <button class="stage-pill" id="rowsOpen" aria-label="Open 3D row selector">3D rows</button>
+  <button class="stage-pill" id="panoOpen" aria-label="Open 360 degree seat view"><i></i>360° view <small>seat</small></button>
+</div>
+
+<section class="seat3d" id="seat3d" role="dialog" aria-modal="true" aria-label="Interactive 3D seat and row selector" aria-hidden="true">
+  <header class="seat3d-head">
+    <div class="seat3d-title"><small>Interactive 3D seat map</small><strong id="seat3dTitle">Choose a row</strong></div>
+    <div class="seat3d-actions"><button id="seat3dRowMode" type="button" class="on">View row</button><button id="seat3dSeatMode" type="button">View seat</button><button id="seat3dClose" type="button" class="seat3d-close" aria-label="Close 3D view">×</button></div>
+  </header>
+  <div class="seat3d-scene"><canvas id="seat3dCanvas" aria-label="3D stadium seats; drag to orbit"></canvas><div class="seat3d-hint">Drag to orbit · Scroll to zoom</div></div>
+  <footer class="seat3d-foot"><div><div class="seat3d-rows" id="seat3dRows" aria-label="Choose a row"></div><div class="seat3d-seats" id="seat3dSeats" aria-label="Choose a seat" hidden></div></div><button id="seat3dContinue" class="seat3d-continue" type="button" disabled>Choose a seat to continue</button></footer>
+</section>
+
+<div class="hint" id="hint" aria-live="polite"></div>
+<div class="wait" id="wait"></div>
+<div id="load"></div>
+<div id="loader"><small>Choose your seat · loading</small><b id="pct">0</b><span>%</span></div>
+
+<div class="book" id="book" role="dialog" aria-modal="true" aria-labelledby="bkTitle">
+  <div class="book-scrim" id="bkScrim"></div>
+  <div class="book-card">
+    <button type="button" class="book-x" id="bkClose" aria-label="Close checkout">×</button>
+    <div class="book-cols">
+      <div class="book-sum" id="bookMain">
+        <div>
+          <span class="k">Your selection</span>
+          <h2 id="bkTitle">Block 232 · Row C · Seat 5</h2>
+          <p class="book-sub" id="bkSub">North Stand · Middle tier · Sat 12 Dec · 20:00</p>
+        </div>
+        <div class="book-art">
+          <img id="bkImg" src="assets/v_seat.jpg" alt="Seat sightline preview">
+          <span class="book-tag" id="bkArt">Your view from this seat</span>
+        </div>
+        <div class="book-food-upsell" id="bkFoodRow">
+          <span id="bkFoodNote">Add Stadium Food Corner pre-order for quick gate pickup</span>
+          <button type="button" id="bkOpenFood">Browse kiosks</button>
+        </div>
+        <div class="book-lines">
+          <div class="book-line"><span id="bkItem">1 × Standard ticket</span><b id="bkPrice">AED 1,250</b></div>
+          <div class="book-line" id="bkFoodLine" hidden><span id="bkFoodLabel">Food corner</span><b id="bkFoodPrice">AED 0</b></div>
+          <div class="book-line"><span>Service fee</span><b id="bkFee">AED 63</b></div>
+          <div class="book-line total"><span>Total</span><b id="bkTotal">AED 1,313</b></div>
+        </div>
+        <p class="book-sub">Demo checkout — no payment is taken and no data leaves this page.</p>
+      </div>
+      <div class="book-pay" id="bookPay">
+        <h2>Passenger details</h2>
+        <form id="bookForm" autocomplete="on">
+          <label class="book-field"><span>Full name</span><input name="name" required minlength="2" placeholder="Your name" autocomplete="name"></label>
+          <label class="book-field"><span>Email</span><input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label>
+          <label class="book-field"><span>Phone</span><input name="phone" type="tel" placeholder="+971 50 000 0000" autocomplete="tel"></label>
+          <label class="book-check"><input type="checkbox" required> I accept the ticket terms</label>
+          <button class="book-paybtn" type="submit">Confirm &amp; pay <b id="bkPayTotal">AED 1,313</b></button>
+        </form>
+        <p class="book-sub">Instant confirmation · e-ticket</p>
+      </div>
+    </div>
+    <div class="book-done" id="bookDone" hidden>
+      <div class="book-status"><span class="dot"></span> Booking confirmed</div>
+      <h2>You're in.</h2>
+      <p class="book-sub">Your e-ticket is ready. Show it at the gate.</p>
+      <div class="book-ticket">
+        <div class="book-ticket-top"><span>E-TICKET</span><b id="doneRef">NA-4821-26</b></div>
+        <h3 id="doneSeat">Block 232 · Row C · Seat 5</h3>
+        <p class="book-sub" id="doneMeta">North Stand · Sat 12 Dec · 20:00</p>
+        <div class="book-ticket-food" id="doneFood" hidden></div>
+        <div class="book-ticket-foot"><span id="doneName">Guest</span><b id="donePrice">AED 1,313</b></div>
+      </div>
+      <p class="book-done-warn">This seat is now booked — it can't be selected again.</p>
+      <div class="book-donebtns">
+        <button type="button" class="book-ghost" id="donePano">View seat in 360°</button>
+        <button type="button" class="book-ghost" id="doneFoodBtn">Order food corner</button>
+        <button type="button" class="book-paybtn" id="doneClose">Back to seats</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="food" id="food" role="dialog" aria-modal="true" aria-labelledby="foodTitle">
+  <div class="food-scrim" id="foodScrim"></div>
+  <div class="food-card">
+    <button type="button" class="book-x" id="foodClose" aria-label="Close food corner">×</button>
+    <div class="food-head">
+      <div class="food-title-wrap">
+        <div class="k">Stadium Concourse · Food Corner</div>
+        <h2 id="foodTitle">Matchday kiosks &amp; pre-order</h2>
+      </div>
+      <div class="food-seat-pill"><i></i><span id="foodSeatCtx">North Stand · Gate N3</span></div>
+    </div>
+    <div class="food-cols" id="foodBody">
+      <section class="food-map-pane">
+        <div class="food-map-box">
+          <svg class="food-map-svg" id="foodMapSvg" viewBox="0 0 460 300" aria-label="Interactive stadium concourse kiosk map"></svg>
+        </div>
+        <div class="fk-kiosk-card" id="fkKioskInfo"></div>
+        <div class="fk-timing">
+          <span class="fk-timing-label">Pickup or delivery window</span>
+          <div class="fk-pills" id="fkTimePills">
+            <button type="button" class="fk-pill on" data-time="Pre-match · 18:30">Pre-match · 18:30</button>
+            <button type="button" class="fk-pill" data-time="Half-time · 20:45">Half-time · 20:45</button>
+            <button type="button" class="fk-pill" data-time="Seat / Box delivery">Seat / Box delivery</button>
+          </div>
+        </div>
+      </section>
+      <section class="food-menu-pane">
+        <div class="food-tabs" id="foodTabs">
+          <button type="button" class="food-tab on" data-cat="all">All items</button>
+          <button type="button" class="food-tab" data-cat="combos">Combos</button>
+          <button type="button" class="food-tab" data-cat="mains">Hot Grill</button>
+          <button type="button" class="food-tab" data-cat="snacks">Snacks</button>
+          <button type="button" class="food-tab" data-cat="drinks">Drinks</button>
+          <button type="button" class="food-tab" data-cat="vip">VIP Box</button>
+        </div>
+        <div class="food-list" id="foodList"></div>
+        <div class="food-foot">
+          <div class="food-sum-txt">
+            <small id="foodSummary">0 items · Pickup at North Terrace Grill</small>
+            <strong id="foodTotal">AED 0</strong>
+          </div>
+          <div class="food-foot-btns">
+            <button type="button" class="food-clear" id="foodClear" hidden>Clear</button>
+            <button type="button" class="book-paybtn" id="foodAction" disabled>Select items</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="food-done" id="foodDone" hidden>
+      <div class="book-status"><span class="dot"></span> Food corner reserved</div>
+      <h2>Ready at your stand.</h2>
+      <p class="book-sub" id="foodDoneSub">Show this code at the concourse pickup counter.</p>
+      <div class="food-pass">
+        <div class="food-pass-top"><span>CONCOURSE FOOD PASS</span><b id="foodDoneRef">FC-0000</b></div>
+        <h3 id="foodDoneKiosk">North Terrace Grill · Gate N3</h3>
+        <p class="book-sub" id="foodDoneMeta">Pre-match · 18:30 · North Stand</p>
+        <div class="food-pass-items" id="foodDoneItems"></div>
+        <div class="book-ticket-foot"><span>Demo pre-order</span><b id="foodDoneTotal">AED 0</b></div>
+      </div>
+      <div class="book-donebtns">
+        <button type="button" class="book-ghost" id="foodEditBtn">Edit food order</button>
+        <button type="button" class="book-paybtn" id="foodBackBtn">Back to stadium</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="pano" id="pano" aria-hidden="true">
+  <div class="pano-view" id="panoView">
+    <div class="pano-bg" id="panoBg"></div>
+    <canvas id="panoCv"></canvas>
+  </div>
+  <div class="pano-top">
+    <div class="pano-bar">
+      <b id="panoTag">360° seat view</b>
+      <span id="panoSeat">Block 232 · Row C · Seat 5</span>
+      <span class="pano-dir" id="panoDir">S · 180°</span>
+    </div>
+    <button class="pano-x" id="panoClose" aria-label="Close 360 view">×</button>
+  </div>
+  <div class="pano-bottom">
+    <div class="pano-hint">Drag to orbit the whole bowl · scroll to zoom · double-click to reset</div>
+    <div class="pano-ctrl">
+      <button type="button" data-z="-1" aria-label="Zoom out">−</button>
+      <button type="button" data-z="0" aria-label="Reset view">Reset</button>
+      <button type="button" data-z="1" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+</div>
+
+<script src="seat-3d.js?v=1"></script>
+<script src="site.js?v=cgi2"></script>
+</body>
+</html>

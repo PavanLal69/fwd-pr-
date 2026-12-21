@@ -1,0 +1,8 @@
+# Local tool state, debug logs, and scratch captures
+.freebuff/
+debug.log
+_ref/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
